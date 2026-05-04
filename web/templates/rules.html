@@ -1,0 +1,370 @@
+{% extends "base.html" %}
+
+{% block title %}Detection Rules - NIDS{% endblock %}
+
+{% block extra_css %}
+<style>
+    .detector-grid {
+        display: grid;
+        gap: 1rem;
+    }
+
+    .detector-card {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-default);
+        border-radius: 6px;
+        padding: 1.25rem;
+        transition: all 0.2s;
+    }
+
+    .detector-card:hover {
+        border-color: var(--border-muted);
+        background: var(--bg-tertiary);
+    }
+
+    .detector-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+    }
+
+    .detector-title {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .detector-subtitle {
+        font-size: 12px;
+        color: var(--text-secondary);
+        margin-top: 0.25rem;
+    }
+
+    .toggle-switch {
+        position: relative;
+        width: 48px;
+        height: 26px;
+        flex-shrink: 0;
+    }
+
+    .toggle-switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+    }
+
+    .toggle-slider {
+        position: absolute;
+        cursor: pointer;
+        inset: 0;
+        background: var(--bg-elevated);
+        transition: 0.3s;
+        border-radius: 26px;
+        border: 1px solid var(--border-default);
+    }
+
+    .toggle-slider:before {
+        position: absolute;
+        content: "";
+        height: 18px;
+        width: 18px;
+        left: 3px;
+        bottom: 3px;
+        background: var(--text-muted);
+        transition: 0.3s;
+        border-radius: 50%;
+    }
+
+    input:checked + .toggle-slider {
+        background: var(--success);
+        border-color: var(--success);
+    }
+
+    input:checked + .toggle-slider:before {
+        transform: translateX(22px);
+        background: white;
+    }
+
+    .detector-info {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-muted);
+        border-radius: 4px;
+        padding: 1rem;
+        font-size: 12px;
+        line-height: 1.7;
+        color: var(--text-secondary);
+    }
+
+    .info-section {
+        margin-bottom: 1rem;
+    }
+
+    .info-section:last-child {
+        margin-bottom: 0;
+    }
+
+    .info-title {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--accent-blue);
+        margin-bottom: 0.5rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .info-list {
+        margin-left: 1.25rem;
+        line-height: 1.8;
+    }
+
+    .info-list li {
+        margin-bottom: 0.375rem;
+    }
+
+    .info-list strong {
+        color: var(--text-primary);
+        font-weight: 600;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Detection Rules</h1>
+    <p class="page-subtitle">Configure and manage threat detection modules</p>
+</div>
+
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div class="card-body">
+        <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.7;">
+            Each detection module operates independently using layered analysis (Transport → Service → Application).
+            Modules can be enabled or disabled without affecting system operation. All detectors implement
+            advanced false positive mitigation techniques.
+        </div>
+    </div>
+</div>
+
+<div class="detector-grid" id="detectors-container">
+    <div style="text-align: center; padding: 3rem; color: var(--text-muted);">
+        Loading detection modules...
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const detectorInfo = {
+        'scan': {
+            name: 'Advanced Port Scan Detection',
+            subtitle: 'Nmap-level reconnaissance detection',
+            sections: [
+                {
+                    title: 'Detection Methods',
+                    items: [
+                        '<strong>TCP SYN Scan:</strong> Multiple SYN packets to different ports without handshake completion',
+                        '<strong>TCP Connect Scan:</strong> Full TCP handshakes across multiple ports in short timeframe',
+                        '<strong>FIN Scan:</strong> FIN-only packets attempting stealth reconnaissance',
+                        '<strong>NULL Scan:</strong> Packets with no TCP flags set (RFC violation)',
+                        '<strong>XMAS Scan:</strong> FIN+PSH+URG flag combination detection',
+                        '<strong>UDP Scan:</strong> High-volume UDP port probing activity',
+                        '<strong>OS Fingerprinting:</strong> Unusual TTL/window size pattern analysis'
+                    ]
+                },
+                {
+                    title: 'False Positive Mitigation',
+                    items: [
+                        'Excludes common service ports (HTTP, HTTPS, DNS)',
+                        'Requires minimum port diversity threshold',
+                        'Time-window correlation analysis',
+                        'Distinguishes legitimate browser/application traffic'
+                    ]
+                }
+            ]
+        },
+        'flood': {
+            name: 'Flood Attack Detection',
+            subtitle: 'DoS and resource exhaustion protection',
+            sections: [
+                {
+                    title: 'Attack Vectors',
+                    items: [
+                        '<strong>TCP SYN Flood:</strong> Connection resource exhaustion via half-open connections',
+                        '<strong>UDP Flood:</strong> Bandwidth saturation through high-volume UDP traffic',
+                        '<strong>ICMP Flood:</strong> Ping flood detection and mitigation',
+                        '<strong>HTTP Flood:</strong> Layer 7 application-level denial of service'
+                    ]
+                },
+                {
+                    title: 'Detection Approach',
+                    items: [
+                        'Rate-based threshold analysis (packets per second)',
+                        'Protocol-specific pattern recognition',
+                        'Source diversity tracking for distributed attacks',
+                        'Real-time traffic anomaly detection'
+                    ]
+                }
+            ]
+        },
+        'brute_force': {
+            name: 'Service Brute Force Detection',
+            subtitle: 'Authentication attack prevention',
+            sections: [
+                {
+                    title: 'Monitored Services',
+                    items: [
+                        '<strong>SSH (Port 22):</strong> Credential guessing and dictionary attacks',
+                        '<strong>FTP (Port 21):</strong> File transfer protocol authentication attacks',
+                        '<strong>Telnet (Port 23):</strong> Legacy terminal access attempts',
+                        '<strong>RDP (Port 3389):</strong> Remote desktop brute force detection',
+                        '<strong>VNC (Ports 5900+):</strong> Remote control authentication attacks'
+                    ]
+                },
+                {
+                    title: 'Detection Indicators',
+                    items: [
+                        'Multiple connection attempts in short time window',
+                        'High ratio of failed connections (RST packet analysis)',
+                        'Rapid retry patterns indicating automated tools',
+                        'Service-specific threshold tuning'
+                    ]
+                }
+            ]
+        },
+        'arp': {
+            name: 'ARP Spoofing Detection',
+            subtitle: 'Layer 2 man-in-the-middle protection',
+            sections: [
+                {
+                    title: 'Attack Detection',
+                    items: [
+                        '<strong>IP-MAC Conflicts:</strong> Same IP claimed by different MAC addresses',
+                        '<strong>MAC Impersonation:</strong> Single MAC claiming multiple IP addresses',
+                        '<strong>Gratuitous ARP Abuse:</strong> Excessive ARP announcement patterns'
+                    ]
+                },
+                {
+                    title: 'MITM Protection',
+                    items: [
+                        'Maintains table of legitimate IP-to-MAC bindings',
+                        'Immediate alerting on binding changes',
+                        'Critical for detecting man-in-the-middle attacks',
+                        'Real-time ARP cache monitoring'
+                    ]
+                }
+            ]
+        },
+        'slowloris': {
+            name: 'Slowloris Attack Detection',
+            subtitle: 'Low-bandwidth denial of service',
+            sections: [
+                {
+                    title: 'Attack Characteristics',
+                    items: [
+                        '<strong>Slow HTTP Headers:</strong> Incomplete requests held open indefinitely',
+                        '<strong>Connection Exhaustion:</strong> Multiple slow connections from same source',
+                        '<strong>Resource Starvation:</strong> Server unable to accept legitimate clients'
+                    ]
+                },
+                {
+                    title: 'Detection Method',
+                    items: [
+                        'Monitors connection duration without completion',
+                        'Tracks multiple incomplete connections per source',
+                        'Distinguishes from legitimate slow network connections',
+                        'Connection state analysis and correlation'
+                    ]
+                }
+            ]
+        },
+        'ddos': {
+            name: 'DDoS Pattern Detection',
+            subtitle: 'Distributed attack identification',
+            sections: [
+                {
+                    title: 'Advanced Indicators',
+                    items: [
+                        '<strong>Source Entropy:</strong> Shannon entropy analysis of IP distribution',
+                        '<strong>Traffic Asymmetry:</strong> SYN vs SYN-ACK ratio analysis',
+                        '<strong>Multi-Vector Attacks:</strong> Coordinated cross-protocol attacks'
+                    ]
+                },
+                {
+                    title: 'Analysis Methods',
+                    items: [
+                        'Statistical entropy calculation for source diversity',
+                        'Request-response asymmetry detection',
+                        'Cross-protocol correlation for sophistication assessment',
+                        'Real-time distributed pattern recognition'
+                    ]
+                }
+            ]
+        }
+    };
+    
+    function loadDetectors() {
+        fetch('/api/detectors')
+            .then(res => res.json())
+            .then(data => {
+                const container = document.getElementById('detectors-container');
+                
+                container.innerHTML = Object.entries(data).map(([name, info]) => {
+                    const details = detectorInfo[name] || { name: name, subtitle: info.description, sections: [] };
+                    
+                    return `
+                        <div class="detector-card">
+                            <div class="detector-header">
+                                <div style="flex: 1;">
+                                    <div class="detector-title">${details.name}</div>
+                                    <div class="detector-subtitle">${details.subtitle}</div>
+                                </div>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" ${info.enabled ? 'checked' : ''} 
+                                           onchange="toggleDetector('${name}', this.checked)">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            
+                            <div class="detector-info">
+                                ${details.sections.map(section => `
+                                    <div class="info-section">
+                                        <div class="info-title">${section.title}</div>
+                                        <ul class="info-list">
+                                            ${section.items.map(item => `<li>${item}</li>`).join('')}
+                                        </ul>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            })
+            .catch(err => {
+                console.error('Error loading detectors:', err);
+                document.getElementById('detectors-container').innerHTML = 
+                    '<div style="text-align: center; padding: 3rem; color: var(--text-muted);">Error loading detectors. Please refresh the page.</div>';
+            });
+    }
+    
+    function toggleDetector(name, enabled) {
+        fetch(`/api/detectors/${name}/toggle`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: enabled })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                console.log(`Detector ${name} ${enabled ? 'enabled' : 'disabled'}`);
+            }
+        })
+        .catch(err => {
+            console.error('Error toggling detector:', err);
+            alert('Failed to toggle detector. Please try again.');
+            loadDetectors();
+        });
+    }
+    
+    loadDetectors();
+</script>
+{% endblock %}

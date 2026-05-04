@@ -1,0 +1,315 @@
+{% extends "base.html" %}
+
+{% block title %}Configuration - NIDS{% endblock %}
+
+{% block extra_css %}
+<style>
+    .config-section {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-default);
+        border-radius: 6px;
+        margin-bottom: 1.5rem;
+    }
+
+    .config-section-header {
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--border-default);
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .config-section-body {
+        padding: 1.25rem;
+    }
+
+    .config-grid {
+        display: grid;
+        gap: 1rem;
+    }
+
+    .config-item {
+        display: grid;
+        grid-template-columns: 1fr 240px;
+        gap: 1.5rem;
+        align-items: center;
+        padding: 1rem;
+        background: var(--bg-tertiary);
+        border: 1px solid var(--border-muted);
+        border-radius: 4px;
+    }
+
+    .config-label-section {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+    }
+
+    .config-label-title {
+        font-weight: 600;
+        font-size: 13px;
+    }
+
+    .config-label-desc {
+        font-size: 12px;
+        color: var(--text-secondary);
+        line-height: 1.6;
+    }
+
+    .config-input-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .config-input {
+        padding: 0.5rem 0.75rem;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-default);
+        border-radius: 4px;
+        color: var(--text-primary);
+        font-size: 13px;
+        width: 100%;
+        transition: all 0.2s;
+    }
+
+    .config-input:focus {
+        outline: none;
+        border-color: var(--accent-blue);
+        background: var(--bg-secondary);
+    }
+
+    .config-unit {
+        font-size: 12px;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+
+    .save-success {
+        background: rgba(63, 185, 80, 0.1);
+        border: 1px solid var(--accent-green);
+        color: var(--accent-green);
+        padding: 1rem;
+        border-radius: 6px;
+        margin-bottom: 1.5rem;
+        display: none;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: 13px;
+    }
+
+    .database-actions {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 1rem;
+        background: var(--bg-tertiary);
+        border: 1px solid var(--border-muted);
+        border-radius: 4px;
+    }
+
+    .action-desc {
+        flex: 1;
+        font-size: 12px;
+        color: var(--text-secondary);
+    }
+
+    .control-bar {
+        display: flex;
+        gap: 0.75rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border-default);
+        margin-top: 1rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">System Configuration</h1>
+    <p class="page-subtitle">Configure detection thresholds and system parameters</p>
+</div>
+
+<div class="save-success" id="save-success">
+    <span>✓</span>
+    <span>Configuration saved successfully</span>
+</div>
+
+<!-- Detection Thresholds -->
+<div class="config-section">
+    <div class="config-section-header">Detection Thresholds</div>
+    <div class="config-section-body">
+        <div class="config-grid">
+            <div class="config-item">
+                <div class="config-label-section">
+                    <div class="config-label-title">Port Scan Threshold</div>
+                    <div class="config-label-desc">Number of unique ports scanned before generating alert</div>
+                </div>
+                <div class="config-input-wrapper">
+                    <input type="number" class="config-input" id="scan_threshold" min="3" max="50">
+                    <span class="config-unit">ports</span>
+                </div>
+            </div>
+            
+            <div class="config-item">
+                <div class="config-label-section">
+                    <div class="config-label-title">Flood Threshold</div>
+                    <div class="config-label-desc">Packets per time window before triggering flood alert</div>
+                </div>
+                <div class="config-input-wrapper">
+                    <input type="number" class="config-input" id="flood_threshold" min="50" max="1000">
+                    <span class="config-unit">packets</span>
+                </div>
+            </div>
+            
+            <div class="config-item">
+                <div class="config-label-section">
+                    <div class="config-label-title">Brute Force Threshold</div>
+                    <div class="config-label-desc">Failed authentication attempts before alert generation</div>
+                </div>
+                <div class="config-input-wrapper">
+                    <input type="number" class="config-input" id="brute_force_threshold" min="3" max="20">
+                    <span class="config-unit">attempts</span>
+                </div>
+            </div>
+            
+            <div class="config-item">
+                <div class="config-label-section">
+                    <div class="config-label-title">Time Window</div>
+                    <div class="config-label-desc">Time period for rate-based detection algorithms</div>
+                </div>
+                <div class="config-input-wrapper">
+                    <input type="number" class="config-input" id="time_window" min="10" max="300">
+                    <span class="config-unit">seconds</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- System Settings -->
+<div class="config-section">
+    <div class="config-section-header">System Settings</div>
+    <div class="config-section-body">
+        <div class="config-item">
+            <div class="config-label-section">
+                <div class="config-label-title">Packet Capture on Startup</div>
+                <div class="config-label-desc">Automatically start packet capture when system initializes</div>
+            </div>
+            <select class="config-input" id="capture_enabled">
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+<!-- Database Management -->
+<div class="config-section">
+    <div class="config-section-header">Database Management</div>
+    <div class="config-section-body">
+        <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 1rem; line-height: 1.6;">
+            Regular database maintenance ensures optimal system performance. Old packet data can be safely removed
+            while preserving all security alerts for compliance and analysis.
+        </div>
+        
+        <div class="database-actions">
+            <div class="action-desc">
+                <div style="font-weight: 600; margin-bottom: 0.25rem; color: var(--text-primary);">Clean Old Data</div>
+                <div>Remove packets and statistics older than</div>
+            </div>
+            <input type="number" class="config-input" id="cleanup_days" value="7" min="1" max="90" style="width: 100px;">
+            <span class="config-unit">days</span>
+            <button class="btn btn-danger" id="cleanup-btn">Execute Cleanup</button>
+        </div>
+    </div>
+</div>
+
+<!-- Control Bar -->
+<div class="control-bar">
+    <button class="btn btn-primary" id="save-config">Save Configuration</button>
+    <button class="btn" id="reset-config">Reset to Defaults</button>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function loadConfig() {
+        fetch('/api/config')
+            .then(res => res.json())
+            .then(config => {
+                document.getElementById('scan_threshold').value = config.scan_threshold || 10;
+                document.getElementById('flood_threshold').value = config.flood_threshold || 100;
+                document.getElementById('brute_force_threshold').value = config.brute_force_threshold || 5;
+                document.getElementById('time_window').value = config.time_window || 60;
+                document.getElementById('capture_enabled').value = config.capture_enabled || 'true';
+            })
+            .catch(err => console.error('Error loading config:', err));
+    }
+    
+    function saveConfig() {
+        const config = {
+            scan_threshold: document.getElementById('scan_threshold').value,
+            flood_threshold: document.getElementById('flood_threshold').value,
+            brute_force_threshold: document.getElementById('brute_force_threshold').value,
+            time_window: document.getElementById('time_window').value,
+            capture_enabled: document.getElementById('capture_enabled').value
+        };
+        
+        fetch('/api/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(config)
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                const alert = document.getElementById('save-success');
+                alert.style.display = 'flex';
+                setTimeout(() => {
+                    alert.style.display = 'none';
+                }, 3000);
+            }
+        })
+        .catch(err => {
+            console.error('Error saving config:', err);
+            alert('Failed to save configuration. Please try again.');
+        });
+    }
+    
+    function resetConfig() {
+        if (confirm('Reset all settings to default values?')) {
+            document.getElementById('scan_threshold').value = 10;
+            document.getElementById('flood_threshold').value = 100;
+            document.getElementById('brute_force_threshold').value = 5;
+            document.getElementById('time_window').value = 60;
+            document.getElementById('capture_enabled').value = 'true';
+        }
+    }
+    
+    function cleanupDatabase() {
+        const days = document.getElementById('cleanup_days').value;
+        if (confirm(`Delete all data older than ${days} days? This action cannot be undone.`)) {
+            fetch('/api/cleanup', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ days: parseInt(days) })
+            })
+            .then(res => res.json())
+            .then(data => {
+                alert(`Cleanup complete\n\nPackets removed: ${data.packets_deleted}\nStatistics removed: ${data.stats_deleted}`);
+            })
+            .catch(err => {
+                console.error('Error during cleanup:', err);
+                alert('Cleanup failed. Please try again.');
+            });
+        }
+    }
+    
+    document.getElementById('save-config').addEventListener('click', saveConfig);
+    document.getElementById('reset-config').addEventListener('click', resetConfig);
+    document.getElementById('cleanup-btn').addEventListener('click', cleanupDatabase);
+    
+    loadConfig();
+</script>
+{% endblock %}

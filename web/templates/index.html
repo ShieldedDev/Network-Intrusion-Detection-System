@@ -1,0 +1,420 @@
+{% extends "base.html" %}
+
+{% block title %}Security Overview - NIDS{% endblock %}
+
+{% block extra_css %}
+<style>
+    .metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .metric-card {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-default);
+        border-radius: 6px;
+        padding: 1.25rem;
+    }
+
+    .metric-label {
+        font-size: 11px;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 0.5rem;
+        font-weight: 600;
+    }
+
+    .metric-value {
+        font-size: 32px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        margin-bottom: 0.25rem;
+        line-height: 1;
+    }
+
+    .metric-trend {
+        font-size: 11px;
+        color: var(--text-muted);
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0;
+        border: 1px solid var(--border-default);
+        border-radius: 6px;
+        overflow: hidden;
+    }
+
+    .stat-item {
+        padding: 1.5rem;
+        text-align: center;
+        border-right: 1px solid var(--border-muted);
+        background: var(--bg-secondary);
+    }
+
+    .stat-item:last-child {
+        border-right: none;
+    }
+
+    .stat-value {
+        font-size: 28px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        margin-bottom: 0.5rem;
+    }
+
+    .stat-label {
+        font-size: 11px;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .alert-item {
+        padding: 1rem;
+        background: var(--bg-tertiary);
+        border-left: 3px solid;
+        margin-bottom: 0.75rem;
+        border-radius: 3px;
+        transition: all 0.2s;
+    }
+
+    .alert-item:hover {
+        background: var(--bg-elevated);
+        transform: translateX(2px);
+    }
+
+    .alert-item.critical { border-left-color: var(--critical); }
+    .alert-item.high { border-left-color: var(--warning); }
+    .alert-item.medium { border-left-color: var(--accent-blue); }
+    .alert-item.low { border-left-color: var(--accent-green); }
+
+    .alert-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.5rem;
+    }
+
+    .alert-type {
+        font-weight: 600;
+        font-size: 13px;
+    }
+
+    .alert-time {
+        font-size: 11px;
+        color: var(--text-muted);
+        font-family: monospace;
+    }
+
+    .alert-desc {
+        font-size: 12px;
+        color: var(--text-secondary);
+        line-height: 1.5;
+        margin-bottom: 0.5rem;
+    }
+
+    .attack-stat {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.75rem;
+        background: var(--bg-tertiary);
+        border: 1px solid var(--border-muted);
+        border-radius: 4px;
+        margin-bottom: 0.5rem;
+        transition: all 0.2s;
+    }
+
+    .attack-stat:hover {
+        border-color: var(--border-default);
+        background: var(--bg-elevated);
+    }
+
+    .attack-name {
+        font-size: 13px;
+        font-weight: 500;
+    }
+
+    .attack-count {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--accent-red);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 3rem 1rem;
+        color: var(--text-muted);
+    }
+
+    .grid-2 {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 1.5rem;
+    }
+
+    @media (max-width: 968px) {
+        .metrics-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+        .stats-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+        .grid-2 {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .update-indicator {
+        position: fixed;
+        top: 70px;
+        right: 20px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-default);
+        padding: 0.5rem 1rem;
+        border-radius: 6px;
+        font-size: 11px;
+        opacity: 0;
+        transition: opacity 0.3s;
+    }
+
+    .update-indicator.active {
+        opacity: 1;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="update-indicator" id="update-indicator">Updating...</div>
+
+<div class="page-header">
+    <h1 class="page-title">Security Overview</h1>
+    <p class="page-subtitle">Real-time network intrusion detection and monitoring</p>
+</div>
+
+<div class="metrics-grid">
+    <div class="metric-card">
+        <div class="metric-label">Packets Analyzed</div>
+        <div class="metric-value" id="packets-total">0</div>
+        <div class="metric-trend">Total captured</div>
+    </div>
+    
+    <div class="metric-card">
+        <div class="metric-label">Security Alerts</div>
+        <div class="metric-value" id="alerts-total" style="color: var(--accent-red);">0</div>
+        <div class="metric-trend">Last 60 minutes</div>
+    </div>
+    
+    <div class="metric-card">
+        <div class="metric-label">Detection Rate</div>
+        <div class="metric-value" id="detection-rate">0.00%</div>
+        <div class="metric-trend">Threat ratio</div>
+    </div>
+
+    <div class="metric-card">
+        <div class="metric-label">System Status</div>
+        <div class="metric-value" style="font-size: 18px;"><span class="badge badge-active">ACTIVE</span></div>
+        <div class="metric-trend">Monitoring network</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span>Protocol Distribution</span>
+        <span class="text-xs text-muted">Real-time traffic analysis</span>
+    </div>
+    <div class="card-body" style="padding: 0;">
+        <div class="stats-grid">
+            <div class="stat-item">
+                <div class="stat-value" id="tcp-count" style="color: var(--accent-blue);">0</div>
+                <div class="stat-label">TCP</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="udp-count" style="color: var(--accent-green);">0</div>
+                <div class="stat-label">UDP</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="icmp-count" style="color: var(--accent-yellow);">0</div>
+                <div class="stat-label">ICMP</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="arp-count" style="color: var(--accent-purple);">0</div>
+                <div class="stat-label">ARP</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <span>Recent Security Alerts</span>
+            <span class="badge badge-medium" id="alert-badge">0 New</span>
+        </div>
+        <div class="card-body">
+            <div id="recent-alerts">
+                <div class="empty-state">
+                    <div style="font-size: 14px; color: var(--text-secondary);">No alerts detected</div>
+                    <div class="text-xs text-muted">System monitoring for threats</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span>Threat Analysis</span>
+            <span class="text-xs text-muted">Last hour</span>
+        </div>
+        <div class="card-body">
+            <div id="attack-summary">
+                <div class="empty-state">
+                    <div style="font-size: 14px; color: var(--text-secondary);">No threats detected</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span>System Controls</span>
+    </div>
+    <div class="card-body">
+        <div style="display: flex; gap: 0.75rem;">
+            <button class="btn btn-primary" id="refresh-data">Refresh Data</button>
+            <button class="btn btn-danger" id="clear-data">Clear Old Data</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    'use strict';
+    
+    let updateCounter = 0;
+    let lastPackets = 0;
+    let lastAlerts = 0;
+    
+    function showUpdateIndicator() {
+        const indicator = document.getElementById('update-indicator');
+        if (indicator) {
+            indicator.classList.add('active');
+            setTimeout(() => indicator.classList.remove('active'), 500);
+        }
+    }
+    
+    function updateDashboard() {
+        updateCounter++;
+        showUpdateIndicator();
+        
+        fetch('/api/status')
+            .then(res => res.json())
+            .then(data => {
+                const stats = data.capture_stats;
+                const detection = data.detection_stats;
+                
+                // Update packets
+                const packets = stats.total_packets;
+                document.getElementById('packets-total').textContent = packets.toLocaleString();
+                document.getElementById('tcp-count').textContent = stats.tcp_packets.toLocaleString();
+                document.getElementById('udp-count').textContent = stats.udp_packets.toLocaleString();
+                document.getElementById('icmp-count').textContent = stats.icmp_packets.toLocaleString();
+                document.getElementById('arp-count').textContent = stats.arp_packets.toLocaleString();
+                
+                // Update detection rate
+                const rate = packets > 0 ? ((detection.alerts_generated / packets) * 100).toFixed(2) : '0.00';
+                document.getElementById('detection-rate').textContent = rate + '%';
+                
+                if (packets !== lastPackets) {
+                    console.log(`[NIDS] Packets: ${lastPackets} → ${packets}`);
+                    lastPackets = packets;
+                }
+            })
+            .catch(err => console.error('[NIDS] Status error:', err));
+        
+        fetch('/api/alert_stats?window=3600')
+            .then(res => res.json())
+            .then(data => {
+                const total = data.total;
+                document.getElementById('alerts-total').textContent = total;
+                document.getElementById('alert-badge').textContent = total + ' New';
+                
+                const container = document.getElementById('attack-summary');
+                if (data.by_attack_type.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><div style="font-size: 14px; color: var(--text-secondary);">No threats detected</div></div>';
+                } else {
+                    container.innerHTML = data.by_attack_type.map(a => 
+                        `<div class="attack-stat"><div class="attack-name">${a.attack_type}</div><div class="attack-count">${a.count}</div></div>`
+                    ).join('');
+                }
+                
+                if (total !== lastAlerts) {
+                    console.log(`[NIDS] Alerts: ${lastAlerts} → ${total}`);
+                    lastAlerts = total;
+                }
+            })
+            .catch(err => console.error('[NIDS] Stats error:', err));
+        
+        fetch('/api/alerts?limit=5')
+            .then(res => res.json())
+            .then(data => {
+                const container = document.getElementById('recent-alerts');
+                if (data.alerts.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><div style="font-size: 14px; color: var(--text-secondary);">No alerts detected</div><div class="text-xs text-muted">System monitoring for threats</div></div>';
+                } else {
+                    container.innerHTML = data.alerts.map(alert => {
+                        const severity = alert.severity.toLowerCase();
+                        const time = new Date(alert.timestamp * 1000).toLocaleTimeString();
+                        return `
+                            <div class="alert-item ${severity}">
+                                <div class="alert-header">
+                                    <div class="alert-type">${alert.attack_type}</div>
+                                    <div class="alert-time">${time}</div>
+                                </div>
+                                <div class="alert-desc">${alert.description}</div>
+                                <div style="margin-top: 0.5rem;">
+                                    <span class="badge badge-${severity}">${alert.severity}</span>
+                                    <span class="text-xs text-muted mono" style="margin-left: 0.5rem;">${alert.src_ip}</span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            })
+            .catch(err => console.error('[NIDS] Alerts error:', err));
+    }
+    
+    document.getElementById('refresh-data').onclick = function() {
+        updateDashboard();
+    };
+    
+    document.getElementById('clear-data').onclick = function() {
+        if (confirm('Clear data older than 7 days?')) {
+            fetch('/api/cleanup', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({days: 7})
+            })
+            .then(res => res.json())
+            .then(data => {
+                alert(`Removed ${data.packets_deleted} packets`);
+                updateDashboard();
+            });
+        }
+    };
+    
+    console.log('[NIDS] Dashboard initialized');
+    updateDashboard();
+    setInterval(updateDashboard, 2000);
+})();
+</script>
+{% endblock %}

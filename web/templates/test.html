@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>NIDS Test Page</title>
+    <style>
+        body {
+            background: #0d1117;
+            color: #c9d1d9;
+            font-family: monospace;
+            padding: 20px;
+        }
+        .box {
+            background: #161b22;
+            border: 1px solid #30363d;
+            padding: 20px;
+            margin: 10px 0;
+            border-radius: 6px;
+        }
+        h2 {
+            color: #58a6ff;
+        }
+        .value {
+            font-size: 48px;
+            font-weight: bold;
+            color: #3fb950;
+        }
+        .error {
+            color: #f85149;
+            background: #2d1217;
+            padding: 10px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>NIDS API Test Page</h1>
+    
+    <div class="box">
+        <h2>Status Test</h2>
+        <div id="status-result">Testing...</div>
+    </div>
+    
+    <div class="box">
+        <h2>Packet Count</h2>
+        <div class="value" id="packet-count">-</div>
+    </div>
+    
+    <div class="box">
+        <h2>TCP Packets</h2>
+        <div class="value" id="tcp-count">-</div>
+    </div>
+    
+    <div class="box">
+        <h2>UDP Packets</h2>
+        <div class="value" id="udp-count">-</div>
+    </div>
+    
+    <div class="box">
+        <h2>Console Log</h2>
+        <div id="console" style="font-size: 12px; max-height: 300px; overflow-y: auto;"></div>
+    </div>
+    
+    <script>
+        function log(message) {
+            console.log(message);
+            const consoleDiv = document.getElementById('console');
+            consoleDiv.innerHTML += new Date().toLocaleTimeString() + ': ' + message + '<br>';
+            consoleDiv.scrollTop = consoleDiv.scrollHeight;
+        }
+        
+        function updateData() {
+            log('Fetching /api/status...');
+            
+            fetch('/api/status')
+                .then(response => {
+                    log('Response status: ' + response.status);
+                    if (!response.ok) {
+                        throw new Error('HTTP ' + response.status);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    log('Data received: ' + JSON.stringify(data).substring(0, 100) + '...');
+                    
+                    document.getElementById('status-result').innerHTML = 
+                        '<span style="color: #3fb950;">✓ API Working!</span>';
+                    
+                    const stats = data.capture_stats || {};
+                    
+                    const packets = stats.total_packets || 0;
+                    const tcp = stats.tcp_packets || 0;
+                    const udp = stats.udp_packets || 0;
+                    
+                    log('Packets: ' + packets + ', TCP: ' + tcp + ', UDP: ' + udp);
+                    
+                    document.getElementById('packet-count').textContent = packets;
+                    document.getElementById('tcp-count').textContent = tcp;
+                    document.getElementById('udp-count').textContent = udp;
+                })
+                .catch(error => {
+                    log('ERROR: ' + error.message);
+                    document.getElementById('status-result').innerHTML = 
+                        '<div class="error">Error: ' + error.message + '</div>';
+                });
+        }
+        
+        log('Page loaded. Starting updates...');
+        updateData();
+        setInterval(updateData, 2000);
+    </script>
+</body>
+</html>

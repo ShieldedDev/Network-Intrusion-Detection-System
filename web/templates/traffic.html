@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+
+{% block title %}Live Traffic - NIDS{% endblock %}
+
+{% block extra_css %}
+<style>
+    .filter-bar {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-default);
+        border-radius: 6px;
+        padding: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .filter-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 0.75rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+    }
+
+    .form-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .form-input,
+    .form-select {
+        padding: 0.5rem 0.75rem;
+        background: var(--bg-tertiary);
+        border: 1px solid var(--border-default);
+        border-radius: 4px;
+        color: var(--text-primary);
+        font-size: 13px;
+        transition: all 0.2s;
+    }
+
+    .form-input:focus,
+    .form-select:focus {
+        outline: none;
+        border-color: var(--accent-blue);
+        background: var(--bg-elevated);
+    }
+
+    .protocol-tcp {
+        color: var(--accent-blue);
+        font-weight: 600;
+    }
+
+    .protocol-udp {
+        color: var(--accent-green);
+        font-weight: 600;
+    }
+
+    .protocol-icmp {
+        color: var(--accent-yellow);
+        font-weight: 600;
+    }
+
+    .protocol-arp {
+        color: var(--accent-purple);
+        font-weight: 600;
+    }
+
+    .packet-row {
+        cursor: pointer;
+        transition: all 0.15s;
+    }
+
+    .packet-row:hover {
+        background: var(--bg-elevated) !important;
+    }
+
+    .packet-flags {
+        font-family: 'SF Mono', Monaco, monospace;
+        font-size: 11px;
+        padding: 0.125rem 0.375rem;
+        background: var(--bg-tertiary);
+        border-radius: 3px;
+        color: var(--accent-yellow);
+    }
+
+    .traffic-stats {
+        display: flex;
+        gap: 1.5rem;
+        padding: 0.75rem 0;
+        font-size: 12px;
+    }
+
+    .traffic-stat-item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .traffic-stat-label {
+        color: var(--text-secondary);
+    }
+
+    .traffic-stat-value {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .filter-actions {
+        display: flex;
+        gap: 0.5rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Live Traffic Monitor</h1>
+    <p class="page-subtitle">Real-time packet capture and analysis</p>
+</div>
+
+<!-- Filter Bar -->
+<div class="filter-bar">
+    <div class="filter-grid">
+        <div class="form-group">
+            <label class="form-label">Source IP</label>
+            <input type="text" class="form-input" id="filter-src-ip" placeholder="192.168.1.100">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Destination IP</label>
+            <input type="text" class="form-input" id="filter-dst-ip" placeholder="10.0.0.1">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Protocol</label>
+            <select class="form-select" id="filter-protocol">
+                <option value="">All Protocols</option>
+                <option value="TCP">TCP</option>
+                <option value="UDP">UDP</option>
+                <option value="ICMP">ICMP</option>
+                <option value="ARP">ARP</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Source Port</label>
+            <input type="number" class="form-input" id="filter-src-port" placeholder="443">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Destination Port</label>
+            <input type="number" class="form-input" id="filter-dst-port" placeholder="80">
+        </div>
+    </div>
+    <div class="filter-actions">
+        <button class="btn btn-primary" id="apply-filters">Apply Filters</button>
+        <button class="btn" id="clear-filters">Clear</button>
+    </div>
+</div>
+
+<!-- Traffic Stats -->
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div class="card-body">
+        <div class="traffic-stats">
+            <div class="traffic-stat-item">
+                <span class="traffic-stat-label">Packets Displayed:</span>
+                <span class="traffic-stat-value" id="packet-count">0</span>
+            </div>
+            <div class="traffic-stat-item">
+                <span class="traffic-stat-label">Update Rate:</span>
+                <span class="traffic-stat-value">3s</span>
+            </div>
+            <div class="traffic-stat-item">
+                <span class="traffic-stat-label">Last Update:</span>
+                <span class="traffic-stat-value mono" id="last-update">--:--:--</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Packet Table -->
+<div class="card">
+    <div class="card-header">
+        <span>Captured Packets</span>
+        <span class="text-xs text-muted">Most recent first</span>
+    </div>
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 100px;">Time</th>
+                    <th style="width: 80px;">Protocol</th>
+                    <th>Source</th>
+                    <th style="width: 70px;">Port</th>
+                    <th>Destination</th>
+                    <th style="width: 70px;">Port</th>
+                    <th style="width: 100px;">Flags</th>
+                    <th style="width: 90px;">Length</th>
+                </tr>
+            </thead>
+            <tbody id="packet-table-body">
+                <tr>
+                    <td colspan="8" style="text-align: center; padding: 3rem; color: var(--text-muted);">
+                        Loading packets...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let currentFilters = {};
+    
+    function loadPackets() {
+        const params = new URLSearchParams();
+        params.append('limit', '100');
+        
+        if (currentFilters.src_ip) params.append('src_ip', currentFilters.src_ip);
+        if (currentFilters.dst_ip) params.append('dst_ip', currentFilters.dst_ip);
+        if (currentFilters.protocol) params.append('protocol', currentFilters.protocol);
+        if (currentFilters.src_port) params.append('src_port', currentFilters.src_port);
+        if (currentFilters.dst_port) params.append('dst_port', currentFilters.dst_port);
+        
+        fetch(`/api/packets?${params.toString()}`)
+            .then(res => res.json())
+            .then(data => {
+                const tbody = document.getElementById('packet-table-body');
+                document.getElementById('packet-count').textContent = data.packets.length;
+                
+                const now = new Date();
+                document.getElementById('last-update').textContent = now.toLocaleTimeString('en-US', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
+                
+                if (data.packets.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="8" style="text-align: center; padding: 3rem; color: var(--text-muted);">
+                                No packets match the current filters
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+                
+                tbody.innerHTML = data.packets.map(packet => {
+                    const time = new Date(packet.timestamp * 1000).toLocaleTimeString('en-US', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+                    const proto = packet.protocol.toLowerCase();
+                    
+                    return `
+                        <tr class="packet-row">
+                            <td class="mono text-sm">${time}</td>
+                            <td><span class="protocol-${proto}">${packet.protocol}</span></td>
+                            <td class="mono text-sm">${packet.src_ip}</td>
+                            <td class="mono text-sm">${packet.src_port || '-'}</td>
+                            <td class="mono text-sm">${packet.dst_ip}</td>
+                            <td class="mono text-sm">${packet.dst_port || '-'}</td>
+                            <td>${packet.flags ? '<span class="packet-flags">' + packet.flags + '</span>' : '-'}</td>
+                            <td class="mono text-sm">${packet.length.toLocaleString()}</td>
+                        </tr>
+                    `;
+                }).join('');
+            })
+            .catch(err => {
+                console.error('Packet fetch error:', err);
+            });
+    }
+    
+    document.getElementById('apply-filters').addEventListener('click', function() {
+        currentFilters = {
+            src_ip: document.getElementById('filter-src-ip').value,
+            dst_ip: document.getElementById('filter-dst-ip').value,
+            protocol: document.getElementById('filter-protocol').value,
+            src_port: document.getElementById('filter-src-port').value,
+            dst_port: document.getElementById('filter-dst-port').value
+        };
+        
+        Object.keys(currentFilters).forEach(key => {
+            if (!currentFilters[key]) delete currentFilters[key];
+        });
+        
+        loadPackets();
+    });
+    
+    document.getElementById('clear-filters').addEventListener('click', function() {
+        document.getElementById('filter-src-ip').value = '';
+        document.getElementById('filter-dst-ip').value = '';
+        document.getElementById('filter-protocol').value = '';
+        document.getElementById('filter-src-port').value = '';
+        document.getElementById('filter-dst-port').value = '';
+        currentFilters = {};
+        loadPackets();
+    });
+    
+    loadPackets();
+    setInterval(loadPackets, 3000);
+</script>
+{% endblock %}

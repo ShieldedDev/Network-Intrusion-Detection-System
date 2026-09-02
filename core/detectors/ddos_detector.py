@@ -3,6 +3,13 @@ from collections import defaultdict, deque
 
 
 class DDoSDetector:
+    """
+    Correlation-based DDoS detector.
+
+    This detector does NOT analyze raw packets.
+    It escalates flood activity into a DDoS classification
+    when traffic is distributed across many sources.
+    """
 
     def __init__(self, engine):
         self.engine = engine
@@ -21,6 +28,11 @@ class DDoSDetector:
         self.last_alert = {}
 
     def analyze(self, packet):
+        """
+        DDoSDetector does not analyze raw packets directly.
+        It is triggered via on_flood_alert() by the FloodDetector.
+        This method exists to satisfy the common detector interface.
+        """
         pass
 
     def on_flood_alert(self, alert):
@@ -48,6 +60,7 @@ class DDoSDetector:
                 self._generate_ddos_alert(dst_ip, unique_sources)
                 q.clear()
 
+    # ---------------- INTERNAL ---------------- #
 
     def _cleanup(self, queue, now):
         cutoff = now - self.time_window

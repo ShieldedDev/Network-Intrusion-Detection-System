@@ -3,6 +3,13 @@ from collections import defaultdict, deque
 
 
 class ARPDetector:
+    """
+    Conservative ARP spoofing / poisoning detector.
+
+    Detects suspicious IP↔MAC instability over time.
+    Avoids false positives caused by DHCP, roaming, or failover.
+    """
+
     def __init__(self, engine):
         self.engine = engine
         self.enabled = True

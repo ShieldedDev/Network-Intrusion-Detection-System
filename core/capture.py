@@ -1,17 +1,36 @@
+"""
+Packet Capture Layer - Scapy-based packet sniffing
+Enhanced with raw packet storage for PCAP export
+
+ARCHITECTURE:
+- Uses Scapy for live packet capture
+- Decoupled from detection logic
+- Thread-safe packet queue
+- Supports start/stop control from UI
+- Stores raw packets for PCAP export
+"""
+
 from scapy.all import sniff, IP, TCP, UDP, ICMP, ARP, Raw
 from datetime import datetime
 import threading
 import queue
+from collections import deque
 
 
 class PacketCapture:
+    """
+    Handles live packet capture using Scapy.
+    Enhanced with raw packet storage for PCAP export.
+    """
     
-    def __init__(self, detection_engine, interface=None):
+    def __init__(self, detection_engine, interface=None, max_raw_packets=10000):
         self.detection_engine = detection_engine
         self.interface = interface
         self.running = False
         self.packet_queue = queue.Queue(maxsize=10000)
         self._stop_event = threading.Event()
+        
+        # Statistics
         self.stats = {
             'total_packets': 0,
             'tcp_packets': 0,
@@ -21,6 +40,10 @@ class PacketCapture:
             'other_packets': 0
         }
         self._stats_lock = threading.Lock()
+        
+        # NEW: Store raw Scapy packets for PCAP export
+        self.raw_packets = deque(maxlen=max_raw_packets)
+        self._raw_packets_lock = threading.Lock()
     
     def start(self):
         """Start packet capture."""
@@ -60,6 +83,7 @@ class PacketCapture:
         print("[*] Packet capture stopped")
     
     def stop(self):
+        """Stop packet capture."""
         if not self.running:
             print("[*] Capture is not running")
             return
@@ -73,7 +97,12 @@ class PacketCapture:
         time.sleep(0.2)
     
     def _packet_callback(self, packet):
+        """Process each captured packet."""
         try:
+            # Store raw packet for PCAP export
+            with self._raw_packets_lock:
+                self.raw_packets.append(packet)
+            
             # Parse packet into standardized format
             parsed = self._parse_packet(packet)
             
@@ -103,6 +132,7 @@ class PacketCapture:
             print(f"[!] Packet parsing error: {e}")
     
     def _parse_packet(self, packet):
+        """Parse Scapy packet into standardized dictionary."""
         
         # Only process IP packets (and ARP for L2 attacks)
         if not (packet.haslayer(IP) or packet.haslayer(ARP)):
@@ -195,8 +225,31 @@ class PacketCapture:
         return None
     
     def get_stats(self):
+        """Get capture statistics."""
         with self._stats_lock:
             return self.stats.copy()
     
     def is_running(self):
+        """Check if capture is running."""
         return self.running
+    
+    def get_recent_raw_packets(self, limit=1000):
+        """
+        Get recent raw Scapy packets for PCAP export.
+        
+        Args:
+            limit: Maximum number of packets to return
+            
+        Returns:
+            List of Scapy packet objects
+        """
+        with self._raw_packets_lock:
+            # Return most recent packets up to limit
+            packets = list(self.raw_packets)
+            return packets[-limit:] if len(packets) > limit else packets
+    
+    def clear_raw_packets(self):
+        """Clear stored raw packets."""
+        with self._raw_packets_lock:
+            self.raw_packets.clear()
+            print("[*] Cleared raw packet storage")

@@ -1,3 +1,13 @@
+"""
+Detection Engine - Multi-layer threat detection
+
+ARCHITECTURE:
+- Layered detection: Transport → Service → Application
+- Each detector is independent and pluggable
+- No shared state between detectors (each maintains own tracking)
+- Thread-safe detection with minimal locking
+"""
+
 import threading
 from datetime import datetime
 from collections import defaultdict, deque
@@ -12,6 +22,15 @@ from core.detectors.ddos_detector import DDoSDetector
 
 
 class DetectionEngine:
+    """
+    Coordinates all detection modules and manages alerts.
+    
+    DESIGN PRINCIPLES:
+    1. Each detector is independent
+    2. Detectors maintain their own state
+    3. Engine coordinates and aggregates results
+    4. Thread-safe alert generation
+    """
     
     def __init__(self, database):
         self.db = database
@@ -46,6 +65,14 @@ class DetectionEngine:
         self.alert_cooldown = 60  # seconds
     
     def process_packet(self, packet):
+        """
+        Main entry point: process each packet through detection layers.
+        
+        DETECTION ORDER:
+        1. Store packet in DB
+        2. Update flow state (if TCP)
+        3. Run through all enabled detectors
+        """
         if not self.enabled:
             return
         
@@ -83,6 +110,13 @@ class DetectionEngine:
             traceback.print_exc()
     
     def _update_flow(self, packet):
+        """
+        Update TCP flow state tracking.
+        
+        FLOW KEY: src_ip:src_port -> dst_ip:dst_port
+        
+        STATES: SYN_SENT, SYN_RECEIVED, ESTABLISHED, FIN_WAIT, CLOSED
+        """
         flow_key = f"{packet['src_ip']}:{packet['src_port']}->{packet['dst_ip']}:{packet['dst_port']}"
         reverse_key = f"{packet['dst_ip']}:{packet['dst_port']}->{packet['src_ip']}:{packet['src_port']}"
         
@@ -145,6 +179,13 @@ class DetectionEngine:
                 del self.flows[key]
     
     def generate_alert(self, alert_data):
+        """
+        Generate security alert with deduplication.
+        
+        DEDUPLICATION:
+        - Same alert type from same source within cooldown period = suppressed
+        - Prevents alert spam during sustained attacks
+        """
         with self._alert_lock:
             # Create alert key for deduplication
             alert_key = (
@@ -192,10 +233,16 @@ class DetectionEngine:
             return alert_id
     
     def get_flow(self, flow_key):
+        """Get flow information (thread-safe read)."""
         with self.flows_lock:
             return self.flows.get(flow_key)
 
     def flow_exists(self, src_ip, dst_ip, dst_port):
+        """
+        Check if an ESTABLISHED flow already exists for this src->dst pair.
+        Used by FloodDetector to ignore SYN packets that are part of a
+        legitimate established connection.
+        """
         flow_key = f"{src_ip}:{dst_port}->{dst_ip}:{dst_port}"
         reverse_key = f"{dst_ip}:{dst_port}->{src_ip}:{dst_port}"
         with self.flows_lock:
@@ -203,18 +250,22 @@ class DetectionEngine:
             return flow is not None and flow.get('state') == 'ESTABLISHED'
     
     def get_stats(self):
+        """Get detection statistics."""
         with self.stats_lock:
             return self.stats.copy()
     
     def enable_detector(self, detector_name):
+        """Enable specific detector."""
         if detector_name in self.detectors:
             self.detectors[detector_name].enabled = True
     
     def disable_detector(self, detector_name):
+        """Disable specific detector."""
         if detector_name in self.detectors:
             self.detectors[detector_name].enabled = False
     
     def get_detector_status(self):
+        """Get status of all detectors."""
         return {
             name: {
                 'enabled': detector.enabled,

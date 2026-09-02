@@ -1,12 +1,12 @@
 # Professional Network Intrusion Detection System (NIDS)
 
-## Overview
+## 🎯 Overview
 
 A **production-grade**, **professional** Network Intrusion Detection System designed for academic excellence and portfolio demonstration. This NIDS implements multi-layer threat detection with industry-standard practices, minimal false positives, and a sophisticated Security Operations Center (SOC) style dashboard.
 
-##  Key Features
+## ✨ Key Features
 
-###  Advanced Threat Detection
+### 🔍 Advanced Threat Detection
 
 #### **Port Scanning Detection**
 - **TCP SYN Scan** (-sS): Detects stealth scanning without completing handshakes
@@ -37,7 +37,7 @@ A **production-grade**, **professional** Network Intrusion Detection System desi
 - **Slowloris**: Application-layer resource exhaustion
 - **ARP Spoofing**: Layer-2 man-in-the-middle detection
 
-###  False Positive Prevention
+### 🛡️ False Positive Prevention
 
 This NIDS implements **professional-grade false positive mitigation**:
 
@@ -67,7 +67,7 @@ This NIDS implements **professional-grade false positive mitigation**:
    - Multiple time windows (short and long)
    - Temporal pattern correlation
 
-###  Professional Dashboard
+### 🎨 Professional Dashboard
 
 **SOC-Grade UI Design:**
 - Dark, muted professional color palette (NO neon blues)
@@ -82,12 +82,12 @@ This NIDS implements **professional-grade false positive mitigation**:
 4. **Detection Rules**: Enable/disable detectors, view configurations
 5. **Configuration**: System settings and thresholds
 
-##  Architecture
+## 🏗️ Architecture
 
 ### Component Structure
 
 ```
-NIDS/
+nids_professional/
 ├── app.py                          # Main application entry point
 ├── core/
 │   ├── capture.py                  # Scapy-based packet capture
@@ -113,7 +113,7 @@ NIDS/
 4. **Extensible**: Pluggable detector architecture
 5. **Production-Grade**: Error handling, logging, graceful shutdown
 
-##  Installation & Usage
+## 🚀 Installation & Usage
 
 ### Prerequisites
 
@@ -145,7 +145,7 @@ Open your browser to:
 http://localhost:5000
 ```
 
-##  Detection Logic Explained
+## 📊 Detection Logic Explained
 
 ### SYN Scan Detection
 
@@ -188,7 +188,7 @@ http://localhost:5000
 - Service-specific thresholds
 - Time-based pattern analysis
 
-##  Configuration
+## 🔧 Configuration
 
 ### Detection Thresholds
 
@@ -222,14 +222,14 @@ The following ports are excluded from scan detection to prevent false positives:
 - **Common Services**: 22, 21, 3389, 5900
 - **Databases**: 3306, 5432, 27017, 6379
 
-##  Performance
+## 📈 Performance
 
 - **Packet Processing**: ~10,000 packets/second
 - **Memory Usage**: ~100-200 MB
 - **Database**: SQLite with WAL mode (concurrent read/write)
 - **UI Update Rate**: Real-time (1-2 second refresh)
 
-##  Academic & Portfolio Value
+## 🎓 Academic & Portfolio Value
 
 ### Why This Project Stands Out
 
@@ -244,7 +244,7 @@ The following ports are excluded from scan detection to prevent false positives:
    - Low false positive rate
 
 3. **Professional UI**
-   - SOC-style dashboard
+   - SOC-style dashboard (not toy/demo UI)
    - Muted, professional color scheme
    - Clean, information-dense design
 
@@ -258,7 +258,7 @@ The following ports are excluded from scan detection to prevent false positives:
    - Suitable for security research
    - Extensible for additional detectors
 
-##  Testing
+## 🧪 Testing
 
 ### Test Attack Detection
 
@@ -300,7 +300,7 @@ hping3 -1 --flood target_ip
 for i in {1..10}; do ssh user@target; done
 ```
 
-##  Security Considerations
+## 🔒 Security Considerations
 
 **Important Notes:**
 - This system is for **educational and research purposes**
@@ -308,19 +308,20 @@ for i in {1..10}; do ssh user@target; done
 - Packet capture requires root/admin privileges
 - Database stores traffic data - ensure proper access controls
 
-##  License
+## 📝 License
 
 This project is created for academic and portfolio purposes. 
 
-##  Contribution
+## 🤝 Contribution
 
 This is a portfolio/academic project. For inquiries or suggestions, please contact the author.
 
-##  Contact
+## 📧 Contact
 
 For technical questions or collaboration:
 - Project Type: Academic + Portfolio
 - Purpose: Demonstrating cybersecurity expertise
+- Level: Professional/Advanced
 
 ---
 

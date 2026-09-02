@@ -1,3 +1,18 @@
+"""
+Professional Network Intrusion Detection System (NIDS)
+Main Application Entry Point
+
+Author: Senior Network Security Engineer
+Purpose: Academic + Portfolio Project
+Architecture: Modular, thread-safe, production-grade
+
+This is the main entry point that orchestrates:
+- Packet capture thread
+- Detection engine
+- Flask web dashboard
+- Database management
+"""
+
 import sys
 import signal
 import threading
@@ -5,17 +20,20 @@ import time
 import atexit
 from pathlib import Path
 
+# Core modules
 from core.capture import PacketCapture
 from core.database import Database
 from core.detection_engine import DetectionEngine
 from web.app import create_app
 
+# Global references for cleanup
 capture_instance = None
 capture_thread = None
 shutdown_event = threading.Event()
 
 
 def signal_handler(signum, frame):
+    """Handle SIGINT (Ctrl+C) gracefully."""
     print("\n[*] Shutdown signal received. Cleaning up...")
     shutdown_event.set()
     cleanup()
@@ -39,8 +57,10 @@ def cleanup():
 
 
 def main():
+    """Main application entry point."""
     global capture_instance, capture_thread
     
+    # Check for root privileges (required for packet capture)
     if sys.platform != 'win32':
         import os
         if os.geteuid() != 0:
@@ -96,7 +116,8 @@ def main():
     print("=" * 60 + "\n")
     
     try:
-        
+        # Run Flask app (blocks here)
+        # Use threaded=True but disable reloader
         app.run(
             host='0.0.0.0',
             port=5000,

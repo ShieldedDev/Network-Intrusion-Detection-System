@@ -120,8 +120,22 @@
 
 {% block content %}
 <div class="page-header">
-    <h1 class="page-title">Live Traffic Monitor</h1>
-    <p class="page-subtitle">Real-time packet capture and analysis</p>
+    <div class="flex justify-between items-center">
+        <div>
+            <h1 class="page-title">Live Traffic Monitor</h1>
+            <p class="page-subtitle">Real-time packet capture and analysis</p>
+        </div>
+        <div class="flex gap-3">
+            <!-- NEW: PCAP Export Button -->
+            <button class="btn btn-success" id="export-pcap-btn">
+                <span>💾</span> Export PCAP
+            </button>
+            <!-- <button class="btn btn-danger" id="clear-btn">Clear Display</button>
+            <button class="btn btn-primary" id="toggle-capture"> -->
+                <span id="capture-status">Loading...</span>
+            </button>
+        </div>
+    </div>
 </div>
 
 <!-- Filter Bar -->
@@ -305,5 +319,52 @@
     
     loadPackets();
     setInterval(loadPackets, 3000);
+
+document.getElementById('export-pcap-btn').addEventListener('click', async () => {
+    const btn = document.getElementById('export-pcap-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Exporting...';
+    
+    try {
+        // Get current filters
+        const protocol = document.getElementById('filter-protocol').value;
+        const srcIp = document.getElementById('filter-src-ip').value;
+        const dstIp = document.getElementById('filter-dst-ip').value;
+        
+        const response = await fetch('/api/export/pcap', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                limit: 1000,
+                protocol: protocol || null,
+                src_ip: srcIp || null,
+                dst_ip: dstIp || null
+            })
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || 'PCAP export failed');
+        }
+        
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `nids_capture_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.pcap`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+        
+        btn.disabled = false;
+        btn.innerHTML = '💾 Export PCAP';
+        
+    } catch (error) {
+        alert('Error exporting PCAP: ' + error.message);
+        btn.disabled = false;
+        btn.innerHTML = '💾 Export PCAP';
+    }
+});
 </script>
 {% endblock %}

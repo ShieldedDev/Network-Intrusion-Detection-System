@@ -144,10 +144,19 @@
 
 {% block content %}
 <div class="page-header">
-    <h1 class="page-title">Security Alerts</h1>
-    <p class="page-subtitle">Threat detection and incident management</p>
+    <div class="flex justify-between items-center">
+        <div>
+            <h1 class="page-title">Security Alerts</h1>
+            <p class="page-subtitle">Detected threats and security events</p>
+        </div>
+        <div class="flex gap-3">
+            <!-- NEW: Report Generation Button -->
+            <button class="btn btn-primary" id="generate-report-btn">
+                <span>📄</span> Generate PDF Report
+            </button>
+        </div>
+    </div>
 </div>
-
 <!-- Filters -->
 <div class="alert-filters">
     <span class="text-sm" style="font-weight: 600;">Filter:</span>
@@ -299,6 +308,43 @@
     
     loadAlerts();
     setInterval(loadAlerts, 5000);
+
+    document.getElementById('generate-report-btn').addEventListener('click', async () => {
+    const btn = document.getElementById('generate-report-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Generating...';
+    
+    try {
+        const response = await fetch('/api/export/report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                time_range: 24,  // Last 24 hours
+                include_resolved: true
+            })
+        });
+        
+        if (!response.ok) throw new Error('Report generation failed');
+        
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `NIDS_Report_${new Date().toISOString().slice(0,10)}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+        
+        btn.disabled = false;
+        btn.innerHTML = '📄 Generate PDF Report';
+        
+    } catch (error) {
+        alert('Error generating report: ' + error.message);
+        btn.disabled = false;
+        btn.innerHTML = '📄 Generate PDF Report';
+    }
+});
 </script>
 <script>
     // Initial load

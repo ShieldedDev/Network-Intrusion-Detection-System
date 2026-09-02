@@ -1,16 +1,44 @@
+"""
+Advanced Scan Detector - Nmap-level detection
+
+DETECTS:
+- TCP SYN Scan (-sS): SYN packets without completing handshake
+- TCP Connect Scan (-sT): Full TCP handshakes to many ports
+- FIN Scan (-sF): FIN flag only, probing closed ports
+- NULL Scan (-sN): No flags set, RFC violation
+- XMAS Scan (-sX): FIN+PSH+URG flags, "Christmas tree"
+- UDP Scan (-sU): UDP packets to many ports
+- OS Fingerprinting (-O): Unusual TTL/Window size patterns
+- Version Scan (-sV): Banner grabbing attempts
+
+APPROACH:
+- Track scan patterns per source IP
+- Use TCP flag analysis
+- Correlate ICMP responses
+- Analyze timing patterns
+- Distinguish from normal traffic (browsers, services)
+
+FALSE POSITIVE MITIGATION:
+- Ignore single-port connections
+- Require minimum port diversity
+- Time window analysis
+- Exclude common services (80, 443, DNS)
+"""
+
 from collections import defaultdict, deque
 from datetime import datetime
 import time
 
 
 class ScanDetector:
+    """Advanced port scan detection with Nmap pattern recognition."""
     
     def __init__(self, engine):
         self.engine = engine
         self.enabled = True
-        self.description = 
+        self.description = "Advanced port scan detection (SYN, FIN, NULL, XMAS, UDP, OS fingerprinting)"
         
-        # Configuration thresholds 
+        # Configuration thresholds (professional SOC standards)
         self.syn_threshold = 8  # Unique ports for SYN scan
         self.scan_time_window = 30  # seconds - realistic detection window
         self.connect_threshold = 12  # Full connects
@@ -50,25 +78,32 @@ class ScanDetector:
             'timestamps': deque(maxlen=20)
         })
         
+        # Common legitimate ports to exclude from scan detection
         self.whitelist_ports = {80, 443, 8080, 8443, 53, 123, 22, 21}
     
     def analyze(self, packet):
+        """Analyze packet for scan patterns."""
         src_ip = packet['src_ip']
         protocol = packet['protocol']
         timestamp = packet['timestamp']
         
+        # TCP scans
         if protocol == 'TCP':
             self._analyze_tcp_scan(packet)
         
+        # UDP scans
         elif protocol == 'UDP':
             self._analyze_udp_scan(packet)
         
+        # ICMP responses (correlate with UDP scan)
         elif protocol == 'ICMP':
             self._analyze_icmp_response(packet)
         
+        # Cleanup old entries
         self._cleanup_old_entries(timestamp)
     
     def get_scan_stats(self):
+        """Get current scan tracking statistics for debugging."""
         return {
             'syn_trackers': {ip: len(data['ports']) for ip, data in self.syn_trackers.items()},
             'connect_trackers': {ip: len(data['ports']) for ip, data in self.connect_trackers.items()},
@@ -81,6 +116,16 @@ class ScanDetector:
         }
     
     def _analyze_tcp_scan(self, packet):
+        """
+        Detect TCP-based scans.
+        
+        SCAN TYPES:
+        1. SYN Scan: Multiple SYN to different ports, no ACK response
+        2. Connect Scan: Multiple full connections to different ports
+        3. FIN Scan: FIN flag only (no SYN)
+        4. NULL Scan: No flags set
+        5. XMAS Scan: FIN+PSH+URG set
+        """
         src_ip = packet['src_ip']
         dst_ip = packet['dst_ip']
         dst_port = packet.get('dst_port')
@@ -92,15 +137,19 @@ class ScanDetector:
         if not dst_port:
             return
         
+        # Skip whitelisted ports for scan detection
         if dst_port in self.whitelist_ports:
             return
         
+        # === SYN SCAN DETECTION ===
         if flags == 'SYN':
             tracker = self.syn_trackers[src_ip]
             tracker['ports'].add(dst_port)
             tracker['timestamps'].append(timestamp)
             
+            # Check if threshold reached
             if len(tracker['ports']) >= self.syn_threshold:
+                # Check timing (should be within time window)
                 if tracker['timestamps']:
                     time_span = tracker['timestamps'][-1] - tracker['timestamps'][0]
                     if time_span < self.scan_time_window:
@@ -111,11 +160,14 @@ class ScanDetector:
                             f"SYN scan detected: {len(tracker['ports'])} unique ports in {time_span:.1f}s",
                             'MEDIUM'
                         )
+                        # Reset tracker after alert
                         tracker['ports'].clear()
                         tracker['timestamps'].clear()
         
-  
+        # === CONNECT SCAN DETECTION ===
+        # Full TCP handshake (SYN -> SYN-ACK -> ACK)
         elif 'SYN' in flags and 'ACK' in flags:
+            # This is a SYN-ACK response, track reverse direction
             reverse_tracker = self.connect_trackers[dst_ip]  # Original scanner
             if src_port := packet.get('src_port'):
                 reverse_tracker['ports'].add(src_port)
@@ -139,7 +191,8 @@ class ScanDetector:
                     tracker['ports'].clear()
                     tracker['timestamps'].clear()
         
-   
+        # === STEALTH SCAN DETECTION ===
+        # FIN Scan: Only FIN flag
         if flags == 'FIN':
             tracker = self.stealth_trackers[src_ip]
             tracker['fin_ports'].add(dst_port)
@@ -155,6 +208,7 @@ class ScanDetector:
                 )
                 tracker['fin_ports'].clear()
         
+        # NULL Scan: No flags
         elif flags == 'NONE' or flags == '':
             tracker = self.stealth_trackers[src_ip]
             tracker['null_ports'].add(dst_port)
@@ -170,6 +224,7 @@ class ScanDetector:
                 )
                 tracker['null_ports'].clear()
         
+        # XMAS Scan: FIN+PSH+URG
         elif 'FIN' in flags and 'PSH' in flags and 'URG' in flags:
             tracker = self.stealth_trackers[src_ip]
             tracker['xmas_ports'].add(dst_port)
@@ -184,19 +239,24 @@ class ScanDetector:
                     'HIGH'
                 )
                 tracker['xmas_ports'].clear()
-       
+        
+        # === OS FINGERPRINTING DETECTION ===
+        # Unusual TTL values or window sizes can indicate OS fingerprinting
         if flags == 'SYN':
             tracker = self.os_fingerprint_trackers[src_ip]
             
-
+            # Common TTLs: 64 (Linux), 128 (Windows), 255 (Cisco)
+            # Unusual TTLs like 32, 60, 200, etc. may indicate fingerprinting
             if ttl not in [32, 64, 128, 255]:
                 tracker['unusual_ttl'] += 1
             
+            # Unusual window sizes (very small or specific patterns)
             if window in [1024, 2048, 3072, 4096, 5840, 8192]:
                 tracker['unusual_window'] += 1
             
             tracker['timestamps'].append(timestamp)
             
+            # Multiple unusual patterns = likely OS fingerprinting
             if tracker['unusual_ttl'] >= 3 or tracker['unusual_window'] >= 3:
                 self._generate_scan_alert(
                     'OS Fingerprinting',
@@ -210,6 +270,12 @@ class ScanDetector:
                 tracker['unusual_window'] = 0
     
     def _analyze_udp_scan(self, packet):
+        """
+        Detect UDP scans.
+        
+        UDP scans send packets to many ports.
+        Closed ports respond with ICMP Port Unreachable.
+        """
         src_ip = packet['src_ip']
         dst_port = packet.get('dst_port')
         timestamp = packet['timestamp']
@@ -217,6 +283,7 @@ class ScanDetector:
         if not dst_port:
             return
         
+        # Skip common UDP services
         if dst_port in self.whitelist_ports:
             return
         
@@ -238,11 +305,19 @@ class ScanDetector:
                 tracker['timestamps'].clear()
     
     def _analyze_icmp_response(self, packet):
+        """
+        Analyze ICMP responses (often result of UDP scans).
+        
+        ICMP Type 3 Code 3 = Port Unreachable (response to UDP scan)
+        """
         icmp_type = packet.get('icmp_type')
         icmp_code = packet.get('icmp_code')
         src_ip = packet['src_ip']
         
+        # ICMP Destination Unreachable - Port Unreachable
         if icmp_type == 3 and icmp_code == 3:
+            # This is a response TO a potential scanner
+            # The dst_ip in this ICMP is the original scanner
             dst_ip = packet['dst_ip']
             if dst_ip in self.udp_trackers:
                 self.udp_trackers[dst_ip]['icmp_unreachable'] += 1
@@ -263,6 +338,7 @@ class ScanDetector:
         """Remove old tracking entries to prevent memory growth."""
         cutoff_time = current_time - (self.scan_time_window * 2)
         
+        # Cleanup function for trackers with timestamps
         def cleanup_tracker(tracker_dict):
             to_delete = []
             for ip, tracker in tracker_dict.items():

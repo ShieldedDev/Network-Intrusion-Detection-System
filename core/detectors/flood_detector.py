@@ -3,7 +3,11 @@ import time
 
 
 class FloodDetector:
-    
+    """
+    Detects network flood attacks using imbalance and sustained behavior,
+    not raw traffic volume.
+    """
+
     def __init__(self, engine):
         self.engine = engine
         self.enabled = True
@@ -36,6 +40,7 @@ class FloodDetector:
         elif proto == "ICMP":
             self._check_icmp_flood(packet, now)
 
+    # ---------------- TCP SYN FLOOD ---------------- #
 
     def _check_syn_flood(self, packet, now):
         flags = packet.get("flags", "")
@@ -64,6 +69,7 @@ class FloodDetector:
                 )
                 q.clear()
 
+    # ---------------- UDP FLOOD ---------------- #
 
     def _check_udp_flood(self, packet, now):
         dst = packet["dst_ip"]
@@ -82,6 +88,7 @@ class FloodDetector:
                 )
                 q.clear()
 
+    # ---------------- ICMP FLOOD ---------------- #
 
     def _check_icmp_flood(self, packet, now):
         if packet.get("icmp_type") != 8:
@@ -103,6 +110,7 @@ class FloodDetector:
                 )
                 q.clear()
 
+    # ---------------- HELPERS ---------------- #
 
     def _trim(self, queue, now):
         cutoff = now - self.time_window
@@ -127,6 +135,7 @@ class FloodDetector:
         }
         self.engine.generate_alert(alert_data)
 
+        # Notify DDoS detector so it can correlate flood sources
         ddos = self.engine.detectors.get('ddos')
         if ddos and ddos.enabled:
             ddos.on_flood_alert(alert_data)

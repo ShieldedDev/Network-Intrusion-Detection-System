@@ -3,6 +3,14 @@ from collections import defaultdict, deque
 
 
 class BruteForceDetector:
+    """
+    Network-level brute force detector.
+
+    Detects repeated connection attempts to authentication services.
+    NOTE: This detector does NOT confirm login failures.
+    It identifies suspicious connection patterns consistent with brute-force behavior.
+    """
+
     def __init__(self, engine):
         self.engine = engine
         self.enabled = True
@@ -66,6 +74,7 @@ class BruteForceDetector:
         self._cleanup(q, ts)
         self._evaluate(key, q, ts)
 
+    # ---------------- INTERNAL ---------------- #
 
     def _cleanup(self, queue, now):
         cutoff = now - self.time_window

@@ -3,7 +3,16 @@ from collections import defaultdict
 
 
 class SlowlorisDetector:
-   
+    """
+    Detects Slowloris-style slow HTTP attacks.
+
+    Detection strategy:
+    - Many concurrent TCP connections
+    - Same source -> same destination
+    - Long-lived connections
+    - Extremely low data rate per connection
+    """
+
     def __init__(self, engine):
         self.engine = engine
         self.enabled = True
@@ -65,6 +74,7 @@ class SlowlorisDetector:
         # Periodic evaluation
         self._evaluate(ts)
 
+    # ---------------- INTERNAL ---------------- #
 
     def _evaluate(self, now):
         offenders = defaultdict(list)

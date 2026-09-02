@@ -1,3 +1,13 @@
+"""
+Database Layer - Thread-safe SQLite with WAL mode
+
+ARCHITECTURAL RULES:
+1. No shared cursors or connections
+2. Each query gets its own cursor, scoped to function
+3. WAL mode for concurrent read/write
+4. Request-scoped connections in Flask (handled by context manager)
+"""
+
 import sqlite3
 import threading
 from datetime import datetime
@@ -5,6 +15,7 @@ from contextlib import contextmanager
 
 
 class Database:
+    """Thread-safe database layer with WAL mode."""
     
     def __init__(self, db_path='nids.db'):
         self.db_path = db_path
@@ -12,6 +23,7 @@ class Database:
         self._lock = threading.Lock()
     
     def _get_connection(self):
+        """Get thread-local connection."""
         if not hasattr(self.local, 'connection'):
             conn = sqlite3.connect(self.db_path, check_same_thread=False)
             conn.row_factory = sqlite3.Row  # Return rows as dicts
@@ -23,6 +35,7 @@ class Database:
     
     @contextmanager
     def get_cursor(self):
+        """Context manager for thread-safe cursor access."""
         conn = self._get_connection()
         cursor = conn.cursor()
         try:
@@ -35,6 +48,7 @@ class Database:
             cursor.close()
     
     def initialize(self):
+        """Initialize database schema."""
         with self.get_cursor() as cursor:
             # Packets table
             cursor.execute('''
@@ -154,6 +168,7 @@ class Database:
                 ''', (key, value))
     
     def insert_packet(self, packet_data):
+        """Insert captured packet into database."""
         with self.get_cursor() as cursor:
             cursor.execute('''
                 INSERT INTO packets 
@@ -174,6 +189,7 @@ class Database:
             return cursor.lastrowid
     
     def insert_alert(self, alert_data):
+        """Insert security alert into database."""
         with self.get_cursor() as cursor:
             cursor.execute('''
                 INSERT INTO alerts 
@@ -194,6 +210,7 @@ class Database:
             return cursor.lastrowid
     
     def get_recent_packets(self, limit=100, filters=None):
+        """Get recent packets with optional filtering."""
         with self.get_cursor() as cursor:
             query = 'SELECT * FROM packets WHERE 1=1'
             params = []
@@ -222,6 +239,7 @@ class Database:
             return [dict(row) for row in cursor.fetchall()]
     
     def get_recent_alerts(self, limit=100, acknowledged=None):
+        """Get recent alerts."""
         with self.get_cursor() as cursor:
             query = 'SELECT * FROM alerts WHERE 1=1'
             params = []
@@ -237,6 +255,7 @@ class Database:
             return [dict(row) for row in cursor.fetchall()]
     
     def get_alert_stats(self, time_window=3600):
+        """Get alert statistics for dashboard."""
         with self.get_cursor() as cursor:
             now = datetime.now().timestamp()
             cutoff = now - time_window
@@ -277,12 +296,14 @@ class Database:
             }
     
     def get_config(self, key):
+        """Get configuration value."""
         with self.get_cursor() as cursor:
             cursor.execute('SELECT value FROM config WHERE key = ?', (key,))
             row = cursor.fetchone()
             return row['value'] if row else None
     
     def set_config(self, key, value):
+        """Set configuration value."""
         with self.get_cursor() as cursor:
             cursor.execute('''
                 INSERT OR REPLACE INTO config (key, value) 
@@ -290,12 +311,36 @@ class Database:
             ''', (key, value))
     
     def acknowledge_alert(self, alert_id):
+        """Mark alert as acknowledged."""
         with self.get_cursor() as cursor:
             cursor.execute('''
                 UPDATE alerts SET acknowledged = 1 WHERE id = ?
             ''', (alert_id,))
+
+    def get_alerts_for_report(self, since=None, severity=None, include_acknowledged=True):
+        """Get alerts for report generation with filtering."""
+        with self.get_cursor() as cursor:
+            query = 'SELECT * FROM alerts WHERE 1=1'
+            params = []
+            
+            if since:
+                query += ' AND timestamp >= ?'
+                params.append(since)
+            
+            if severity:
+                query += ' AND severity = ?'
+                params.append(severity)
+            
+            if not include_acknowledged:
+                query += ' AND acknowledged = 0'
+            
+            query += ' ORDER BY timestamp DESC'
+            
+            cursor.execute(query, params)
+            return [dict(row) for row in cursor.fetchall()]
     
     def clear_old_data(self, days=7):
+        """Clear data older than specified days."""
         with self.get_cursor() as cursor:
             cutoff = datetime.now().timestamp() - (days * 86400)
             
